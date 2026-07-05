@@ -29,13 +29,13 @@ resource "aws_ecs_task_definition" "nginx_task" {
   family                   = "nginx-task"
   network_mode             = "awsvpc"
   requires_compatibilities = ["FARGATE"]
-  cpu                      = 1024  # 1 vCPU
-  memory                   = 3072  # 3GB
+  cpu                      = 1024 # 1 vCPU
+  memory                   = 3072 # 3GB
   execution_role_arn       = aws_iam_role.ecs_task_execution_role.arn
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture       = "X86_64"
+    cpu_architecture        = "X86_64"
   }
 
   container_definitions = jsonencode([{
