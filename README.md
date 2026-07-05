@@ -1,6 +1,8 @@
 # Self-Route
 
-This repository contains the infrastructure code for deploying a self-routing service using AWS ECS.
+Self-hosted routing service built on [OSRM](https://project-osrm.org/) (Open Source Routing Machine), with Terraform infrastructure for running it on AWS ECS.
+
+The Docker image downloads an OpenStreetMap extract from Geofabrik at container startup (Massachusetts by default, configurable via `OSRM_PBF_URL`), preprocesses it with the OSRM toolchain, and serves the routing HTTP API on port 5000.
 
 ## Running Locally
 
@@ -12,7 +14,12 @@ To run the service locally:
 
 This will build and run the Docker container, making the service available at:
 ```
-http://localhost:5001/route/v1/driving/initial_point;final_point
+http://localhost:5001/route/v1/driving/{lon},{lat};{lon},{lat}
+```
+
+For example (Boston to Cambridge):
+```
+http://localhost:5001/route/v1/driving/-71.0589,42.3601;-71.0937,42.3601
 ```
 
 ## Running on AWS
@@ -24,9 +31,9 @@ http://localhost:5001/route/v1/driving/initial_point;final_point
 
 ### Environment Setup
 
-1. In the terminl
+Export your AWS account ID (used by `push_image_to_ecr.sh`):
 ```bash
-AWS_ACCOUNT_ID=your-aws-account-id-here
+export AWS_ACCOUNT_ID=your-aws-account-id-here
 ```
 
 ### Infrastructure Components
@@ -56,14 +63,14 @@ The infrastructure is managed using Terraform and is organized into several file
 
 2. **Security**
    - Security group allowing all TCP traffic (for development purposes)
-   - IAM roles for ECS tasks and instances
+   - IAM task execution role for ECS
 
 3. **Container Registry**
-   - ECR repository for storing Docker images with lifecycle policy to keep the last 5 images
+   - ECR repository for storing Docker images, with a lifecycle policy that expires `v`-prefixed image tags beyond the last 5
 
 4. **Container Orchestration**
    - ECS cluster for running containers
-   - Task definition with nginx container
+   - Fargate task definition (currently runs a placeholder `nginx` image, not the OSRM image from ECR)
    - ECS service for managing task deployment
 
 ### Deployment Process
@@ -84,9 +91,9 @@ terraform plan
 terraform apply
 ```
 
-4. **Build and Push Docker Image**
+4. **Build and Push Docker Image** (from the repository root, with `AWS_ACCOUNT_ID` exported)
 ```bash
-./push_image.sh
+./push_image_to_ecr.sh
 ```
 
 ### Resource Dependencies
@@ -97,8 +104,7 @@ Terraform automatically determines the order of resource creation based on depen
 2. Security groups and IAM roles
 3. ECR repository
 4. ECS cluster and task definition
-5. Auto Scaling Group and EC2 instances
-6. ECS service
+5. ECS service (Fargate — no EC2 instances to manage)
 
 ### Outputs
 
@@ -112,14 +118,15 @@ The infrastructure provides several useful outputs:
 
 ### Maintenance
 
-- The ECR repository is configured to keep the last 5 images
-- The Auto Scaling Group maintains the desired number of instances
-- The ECS service ensures the desired number of tasks are running
+- The ECR lifecycle policy expires `v`-prefixed image tags beyond the last 5 (images tagged `latest` are not affected)
+- The ECS service ensures the desired number of Fargate tasks are running
+- The NAT Gateway and its Elastic IP incur an hourly charge while the infrastructure is up
 
 ### Security Considerations
 
-- The current security group allows all TCP traffic (for development)
+- The current security group allows all inbound TCP traffic from anywhere (for development)
 - In production, you should restrict the security group to specific ports and sources
+- The private network ACL has no allow rules, so it denies all traffic to/from the private subnets; add rules before placing workloads there
 - Consider using AWS Secrets Manager for sensitive data
 - Review and update IAM roles with least privilege principles
 
