@@ -20,10 +20,10 @@ resource "aws_ecr_lifecycle_policy" "osrm_policy" {
       rulePriority = 1
       description  = "Keep last 5 images"
       selection = {
-        tagStatus   = "tagged"
+        tagStatus     = "tagged"
         tagPrefixList = ["v"]
-        countType   = "imageCountMoreThan"
-        countNumber = 5
+        countType     = "imageCountMoreThan"
+        countNumber   = 5
       }
       action = {
         type = "expire"
