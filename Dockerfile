@@ -1,4 +1,4 @@
-FROM ghcr.io/project-osrm/osrm-backend:latest
+FROM ghcr.io/project-osrm/osrm-backend:v6.0.0
 
 RUN apk update
 RUN apk add bash
@@ -7,7 +7,7 @@ RUN apk add curl
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
-ENV OSRM_PBF_URL="http://download.geofabrik.de/north-america/us/massachusetts-latest.osm.pbf" \
+ENV OSRM_PBF_URL="https://download.geofabrik.de/north-america/us/massachusetts-latest.osm.pbf" \
     OSRM_PROFILE="car"
 
 EXPOSE 5000
