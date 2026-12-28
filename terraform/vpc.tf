@@ -39,19 +39,6 @@ resource "aws_internet_gateway" "igw" {
   }
 }
 
-# NAT Gateway
-resource "aws_eip" "nat" {
-  domain = "vpc"
-}
-
-resource "aws_nat_gateway" "ngw" {
-  allocation_id = aws_eip.nat.id
-  subnet_id     = aws_subnet.public[0].id
-  tags = {
-    Name = "SelfRouteNAT"
-  }
-}
-
 # Route Tables
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.self_route_vpc.id
@@ -66,10 +53,6 @@ resource "aws_route_table" "public" {
 
 resource "aws_route_table" "private" {
   vpc_id = aws_vpc.self_route_vpc.id
-  route {
-    cidr_block     = "0.0.0.0/0"
-    nat_gateway_id = aws_nat_gateway.ngw.id
-  }
   tags = {
     Name = "PrivateRouteTable"
   }
@@ -122,4 +105,22 @@ resource "aws_network_acl_rule" "public_outbound" {
   protocol       = "-1"
   rule_action    = "allow"
   cidr_block     = "0.0.0.0/0"
-} 
+}
+
+resource "aws_network_acl_rule" "private_inbound" {
+  network_acl_id = aws_network_acl.private.id
+  rule_number    = 100
+  egress         = false
+  protocol       = "-1"
+  rule_action    = "allow"
+  cidr_block     = "0.0.0.0/0"
+}
+
+resource "aws_network_acl_rule" "private_outbound" {
+  network_acl_id = aws_network_acl.private.id
+  rule_number    = 100
+  egress         = true
+  protocol       = "-1"
+  rule_action    = "allow"
+  cidr_block     = "0.0.0.0/0"
+}
