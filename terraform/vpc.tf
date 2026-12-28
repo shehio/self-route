@@ -39,19 +39,6 @@ resource "aws_internet_gateway" "igw" {
   }
 }
 
-# NAT Gateway
-resource "aws_eip" "nat" {
-  domain = "vpc"
-}
-
-resource "aws_nat_gateway" "ngw" {
-  allocation_id = aws_eip.nat.id
-  subnet_id     = aws_subnet.public[0].id
-  tags = {
-    Name = "SelfRouteNAT"
-  }
-}
-
 # Route Tables
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.self_route_vpc.id
@@ -66,10 +53,6 @@ resource "aws_route_table" "public" {
 
 resource "aws_route_table" "private" {
   vpc_id = aws_vpc.self_route_vpc.id
-  route {
-    cidr_block     = "0.0.0.0/0"
-    nat_gateway_id = aws_nat_gateway.ngw.id
-  }
   tags = {
     Name = "PrivateRouteTable"
   }

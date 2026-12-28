@@ -1,15 +1,15 @@
-resource "aws_security_group" "allow_all_security_group" {
+resource "aws_security_group" "osrm_security_group" {
   name        = "self_route_security_group"
-  description = "Allows all inbound TCP traffic from any IPv4 address"
+  description = "Allows the routing API port from allowed_cidr"
 
   vpc_id = aws_vpc.self_route_vpc.id
 
   ingress {
-    from_port   = 0
-    to_port     = 65535
+    from_port   = 5000
+    to_port     = 5000
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-    description = "All TCP ports open to the world"
+    cidr_blocks = [var.allowed_cidr]
+    description = "OSRM routing API"
   }
 
   egress {

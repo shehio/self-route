@@ -5,7 +5,7 @@ resource "aws_ecs_cluster" "self_route_cluster" {
 
 # IAM Role for ECS Tasks
 resource "aws_iam_role" "ecs_task_execution_role" {
-  name = "ecs-task-execution-role"
+  name = "self-route-ecs-task-execution-role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -25,8 +25,8 @@ resource "aws_iam_role_policy_attachment" "ecs_task_execution" {
 }
 
 # Task Definition
-resource "aws_ecs_task_definition" "nginx_task" {
-  family                   = "nginx-task"
+resource "aws_ecs_task_definition" "osrm_task" {
+  family                   = "osrm-task"
   network_mode             = "awsvpc"
   requires_compatibilities = ["FARGATE"]
   cpu                      = 1024 # 1 vCPU
@@ -39,32 +39,41 @@ resource "aws_ecs_task_definition" "nginx_task" {
   }
 
   container_definitions = jsonencode([{
-    name      = "nginx"
-    image     = "nginx:latest"
+    name      = "osrm"
+    image     = "${aws_ecr_repository.osrm.repository_url}:latest"
     cpu       = 1024
     memory    = 3072
     essential = true
     portMappings = [{
-      containerPort = 80
-      hostPort      = 80
+      containerPort = 5000
+      hostPort      = 5000
       protocol      = "tcp"
       appProtocol   = "http"
-      name          = "nginx-container-80-tcp"
+      name          = "osrm-container-5000-tcp"
     }]
+    # entrypoint.sh creates this file once the map is processed and served,
+    # which takes minutes (300 seconds is the longest startPeriod ECS allows)
+    healthCheck = {
+      command     = ["CMD-SHELL", "test -f /tmp/osrm-ready"]
+      interval    = 30
+      timeout     = 5
+      retries     = 10
+      startPeriod = 300
+    }
   }])
 }
 
 # ECS Service
-resource "aws_ecs_service" "nginx_service" {
-  name            = "nginx-service"
+resource "aws_ecs_service" "osrm_service" {
+  name            = "osrm-service"
   cluster         = aws_ecs_cluster.self_route_cluster.id
-  task_definition = aws_ecs_task_definition.nginx_task.arn
+  task_definition = aws_ecs_task_definition.osrm_task.arn
   desired_count   = 2
   launch_type     = "FARGATE"
 
   network_configuration {
-    subnets          = concat(aws_subnet.public[*].id, aws_subnet.private[*].id)
-    security_groups  = [aws_security_group.allow_all_security_group.id]
+    subnets          = aws_subnet.public[*].id
+    security_groups  = [aws_security_group.osrm_security_group.id]
     assign_public_ip = true
   }
 } 
